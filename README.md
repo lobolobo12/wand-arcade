@@ -1,6 +1,7 @@
 # Wand Arcade
 
 Catch stars, trace runes, pop ghosts, and program your own magic in a pixel art arcade.
+[Watch the 30-second trailer](https://github.com/lobolobo12/wand-arcade/raw/refs/heads/main/downloads/WandArcade-Trailer.mp4)
 
 ![Wand Arcade game selection](docs/arcade.png)
 
@@ -42,4 +43,4 @@ To build the Android app, install Java 17 or later, zip, Android SDK Platform 35
 
 ## Credits
 
-The hardware interface follows the public [kano-wand Node module](https://www.npmjs.com/package/kano-wand) and [GammaGames' wand library](https://github.com/GammaGames/kano_wand). The landscape, game covers and playfields were generated for this project. The pixel logo, sprites and effects are drawn in code. Jersey 10 and Nunito are bundled under the [SIL Open Font License](assets/Jersey10-OFL.txt). See also [Nunito's license](assets/Nunito-OFL.txt).
+The hardware interface follows the public [kano-wand Node module](https://www.npmjs.com/package/kano-wand) and [GammaGames' wand library](https://github.com/GammaGames/kano_wand). The landscape, game covers and playfields were generated for this project. The pixel logo, sprites and effects are drawn in code. The trailer uses animated gameplay from the engine with scripted inputs, custom titles and an original instrumental soundtrack generated with Sound. Jersey 10 and Nunito are bundled under the [SIL Open Font License](assets/Jersey10-OFL.txt). See also [Nunito's license](assets/Nunito-OFL.txt).
