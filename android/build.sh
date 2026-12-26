@@ -7,7 +7,7 @@ sdk="${ANDROID_PLATFORM:-$ANDROID_HOME/platforms/android-35}/android.jar"
 tools="${BUILD_TOOLS:-$ANDROID_HOME/build-tools/35.0.0}"
 build="$(pwd)/build"
 mkdir -p "$build"/{classes,game,dex}
-cp -R assets index.html style.css arcade.js games.js pixels.js wand.js "$build/game/"
+cp -R assets index.html style.css arcade.js games.js quests.js pixels.js wand.js "$build/game/"
 "$tools/aapt2" compile --dir android/res -o "$build/resources.zip"
 "$tools/aapt2" link -I "$sdk" --manifest android/AndroidManifest.xml -A "$build/game" \
     -o "$build/game.apk" "$build/resources.zip"

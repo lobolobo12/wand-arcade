@@ -110,20 +110,20 @@ class Wand {
     const d = this.delta(),
       [right, up] = this.basis;
     // Increase the travel needed for a full sweep. A small dead zone absorbs hand tremor.
-    const project = n => Math.sign(n)*Math.max(0,Math.abs(n)-0.036)*this.sensitivity / 192.8;
+    const project = (n) => (Math.sign(n) * Math.max(0, Math.abs(n) - 0.036) * this.sensitivity) / 192.8;
     const x = clamp(0.5 + project(this.dot(d, right)));
     const y = clamp(0.5 - project(this.dot(d, up)));
-    const blend = this.assist ? .34 : .54;
+    const blend = this.assist ? 0.34 : 0.54;
     this.x += blend * (x - this.x);
     this.y += blend * (y - this.y);
-    if(Math.abs(this.x-.5)<.004 && x===.5)this.x=.5;
-    if(Math.abs(this.y-.5)<.004 && y===.5)this.y=.5;
+    if (Math.abs(this.x - 0.5) < 0.004 && x === 0.5) this.x = 0.5;
+    if (Math.abs(this.y - 0.5) < 0.004 && y === 0.5) this.y = 0.5;
     this.cb.input('move', this.x, this.y);
   }
   center() {
     if (this.sample) this.zero = this.sample.slice();
     this.x = this.y = 0.5;
-    if(this.ready&&this.step===-1)this.cb.input('move',.5,.5);
+    if (this.ready && this.step === -1) this.cb.input('move', 0.5, 0.5);
   }
   capture() {
     if (!this.sample) return this.cb.status('Waiting for motion. Move the wand a little.');

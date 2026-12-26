@@ -127,7 +127,7 @@ const url = new URL(process.argv[2] || 'index.html', pathToFileURL(path.resolve(
     });
     assert(await page.evaluate(() => wand.x > 0.81 && wand.x < 0.87 && wand.y > 0.47 && wand.y < 0.53));
     await page.locator('#sensitivity').fill('40');
-    assert.equal(await page.locator('#gain').innerText(),'40%');
+    assert.equal(await page.locator('#gain').innerText(), '40%');
     await click('#defaults');
     await click('#done');
     await open(0);

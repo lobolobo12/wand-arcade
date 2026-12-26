@@ -33,6 +33,11 @@ public final class Arcade extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         alive = true;
+        createGame();
+    }
+
+    private boolean recovered;
+    private void createGame() {
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(17,12,57));
         setContentView(web);
@@ -55,14 +60,30 @@ public final class Arcade extends Activity {
         settings.setDomStorageEnabled(true);
         // Only bundled game files are visible to the bridge. No internet permission.
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != web || !alive) return true;
+                end(null);
+                ViewGroup parent = (ViewGroup)view.getParent();
+                if (parent != null) parent.removeView(view);
+                view.destroy();
+                if (!recovered) {
+                    recovered = true;
+                    ui.post(() -> { if (alive) createGame(); });
+                } else {
+                    new AlertDialog.Builder(Arcade.this).setTitle("Game display closed")
+                        .setMessage("Check for updates to Android System WebView, then reopen Wand Arcade.")
+                        .setPositiveButton("Close", (dialog, which) -> finish()).setCancelable(false).show();
+                }
+                return true;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
                 if (url.startsWith(ORIGIN)) {
                     String path = url.substring(ORIGIN.length());
-                    if (path.matches("(assets/)?[a-zA-Z0-9_-]+[.](html|js|css|woff2|webp)")) {
+                    if (path.matches("(assets/(music/)?)?[a-zA-Z0-9_-]+[.](html|js|css|woff2|webp|mp3)")) {
                         String ext = path.substring(path.lastIndexOf('.') + 1);
-                        String mime = ext.equals("js") ? "application/javascript" :
+                        String mime = ext.equals("mp3") ? "audio/mpeg" : ext.equals("js") ? "application/javascript" :
                             ext.equals("webp") ? "image/webp" : ext.equals("woff2") ? "font/woff2" : "text/" + ext;
                         try {
                             return new WebResourceResponse(mime, mime.startsWith("text") || ext.equals("js") ?

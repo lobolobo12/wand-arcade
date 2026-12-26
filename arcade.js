@@ -64,6 +64,9 @@ games.forEach(({ name, style, desc }, index) => {
   $('games').append(card);
 });
 
+games.forEach((g, i) => (g.group = ['Flight', 'Puzzle', 'Action'][i]));
+games.push(...missions);
+
 const read = (key, fallback) => {
   try {
     return JSON.parse(localStorage.getItem('wand.' + key)) ?? fallback;
@@ -125,7 +128,74 @@ function notify(msg) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => $('notice').classList.remove('visible'), 2800);
 }
-const best = read('scores', [0, 0, 0]);
+const best = read('scores', []);
+while (best.length < games.length) best.push(0);
+let filter = 'All',
+  returnTo = 'lobby',
+  scrollBack = 0;
+function art(g, thumb = false) {
+  if (g.tile === undefined) return '<span class="' + (thumb ? 'thumb' : 'art intro') + '"></span>';
+  return `<span class="tile ${thumb ? 'mini' : ''}" style="--column:${((g.tile % 4) * 100) / 3}%;--row:${Math.floor(g.tile / 4) * 20}%"></span>`;
+}
+function catalog() {
+  $('categories').innerHTML = '';
+  for (const category of ['All', 'Action', 'Puzzle', 'Flight', 'Timing']) {
+    const b = document.createElement('button');
+    b.textContent = category;
+    b.setAttribute('aria-pressed', category === filter);
+    b.onclick = () => {
+      filter = category;
+      catalog();
+    };
+    $('categories').append(b);
+  }
+  $('shelf').innerHTML = '';
+  games.forEach((g, i) => {
+    if (filter !== 'All' && g.group !== filter) return;
+    const b = document.createElement('button');
+    b.className = 'cover ' + g.style;
+    b.setAttribute('aria-label', 'Play ' + g.name);
+    b.innerHTML =
+      art(g) +
+      `<span class="coverName">${g.name}</span><span class="coverBest">${best[i] ? 'Best ' + best[i] : g.group} ${icon('play')}</span>`;
+    b.onclick = () => openGame(i);
+    $('shelf').append(b);
+  });
+}
+$('library').onclick = () => {
+  screen('collection');
+  catalog();
+};
+let musicEnabled = read('music', true);
+const soundtrack = new Audio();
+soundtrack.volume = 0.52;
+function showMusic() {
+  $('music').classList.toggle('silent', !musicEnabled);
+  $('music').title = musicEnabled ? 'Mute music' : 'Enable music';
+  $('music').setAttribute('aria-label', $('music').title);
+  $('music').setAttribute('aria-pressed', String(musicEnabled));
+}
+function startMusic() {
+  if (musicEnabled && view === 'stage')
+    soundtrack.play().catch((error) => {
+      if (error.name !== 'AbortError' && view === 'stage')
+        notify('Music unavailable. Tap the music note to retry.');
+    });
+}
+function cue(i) {
+  soundtrack.pause();
+  soundtrack.src = window.offlineTracks?.[i] || 'assets/music/' + i + '.mp3';
+  soundtrack.loop = [11, 21].includes(i);
+  startMusic();
+}
+$('music').onclick = () => {
+  musicEnabled = !musicEnabled;
+  save('music', musicEnabled);
+  showMusic();
+  if (musicEnabled) startMusic();
+  else soundtrack.pause();
+};
+showMusic();
 let view = 'lobby',
   field = null,
   game = -1,
@@ -169,33 +239,42 @@ function screen(id) {
   field?.pause();
   field = null;
   view = id;
-  for (const name of ['lobby', 'stage', 'studio']) $(name).hidden = name !== id;
+  soundtrack.pause();
+  $('music').hidden = id !== 'stage';
+  for (const name of ['lobby', 'stage', 'studio', 'collection']) $(name).hidden = name !== id;
   $('scores').hidden = id !== 'lobby';
   $('home').hidden = id === 'lobby';
   document.body.dataset.view = id;
   window.scrollTo(0, 0);
 }
 function home() {
-  screen('lobby');
+  const destination = view === 'stage' ? returnTo : 'lobby';
+  screen(destination);
+  if (destination === 'collection') {
+    catalog();
+    window.scrollTo(0, scrollBack);
+  }
 }
 $('home').onclick = () => (field && game >= 0 && field.running ? pause() : home());
 $('scores').onclick = () => {
   const rows = games
     .map(
       (g, i) =>
-        `<button id="open${i}" class="row ${g.style}"><span class="thumb"></span><span>${g.name}</span><strong>${best[i]}</strong>${icon('next')}</button>`,
+        `<button id="open${i}" class="row ${g.style}">${art(g, true)}<span>${g.name}</span><strong>${best[i]}</strong>${icon('next')}</button>`,
     )
     .join('');
   popup('scores', icon('trophy') + ' High Scores', rows + '<p class="fine">Best scores on this device</p>');
   games.forEach((g, i) => ($('open' + i).onclick = () => openGame(i)));
 };
 function openGame(i) {
+  returnTo = view === 'collection' ? 'collection' : 'lobby';
+  scrollBack = window.scrollY;
   game = i;
   const g = games[i];
   popup(
     'intro',
     g.name,
-    `<div class="art intro"></div><p>${g.goal}</p>
+    `${art(g)}<p>${g.goal}</p>
     <p class="instruct">${wand.ready ? g.wand : g.input}</p><div class="meta">${g.secs} seconds <span>Best &nbsp;${best[i]}</span></div>
     <button class="cta" id="start">${icon('play')} Start game</button>`,
     { start: () => play(i) },
@@ -207,14 +286,14 @@ function openGame(i) {
 }
 function updateHints() {
   if (game >= 0) $('controls').textContent = wand.ready ? games[game].wand : games[game].input;
-  document.body.classList.toggle('linked',wand.ready);
+  document.body.classList.toggle('linked', wand.ready);
   document.querySelectorAll('.recenter').forEach((el) => (el.hidden = !wand.ready));
 }
 const hooks = {
   sound,
   feedback: (c, win) => wand.feedback(c, win),
   cast,
-  assist:()=>wand.ready&&wand.assist,
+  assist: () => wand.ready && wand.assist,
   update: (value, t) => {
     if (game === -1) return;
     const secs = Math.max(0, Math.ceil(games[game].secs - t));
@@ -235,17 +314,20 @@ function play(i) {
   $('stage').className = g.style;
   $('gameName').textContent = g.name;
   updateHints();
-  field = new Playfield($('board'), game, hooks);
+  field = new Playfield($('board'), game < 3 ? game : game + 1, hooks);
+  cue(game);
   if (wand.ready) field.input('move', wand.x, wand.y, 'wand');
   $('board').focus({ preventScroll: true });
 }
 function resume() {
   hide();
   field?.resume();
+  startMusic();
 }
 function pause() {
   if (!field || !field.running || game < 0) return;
   field.pause();
+  soundtrack.pause();
   popup(
     'pause',
     'Paused',
@@ -259,6 +341,7 @@ function pause() {
 }
 $('pause').onclick = pause;
 function finish(value) {
+  soundtrack.pause();
   const record = value > best[game];
   if (record) {
     best[game] = value;
@@ -280,7 +363,7 @@ function finish(value) {
 function appBack() {
   if (modal.open) dismiss();
   else if (view === 'stage') pause();
-  else if (view === 'studio') home();
+  else if (view === 'studio' || view === 'collection') home();
   else return false;
   return true;
 }
@@ -309,9 +392,9 @@ document.addEventListener('keyup', (e) => {
 for (const surface of [$('board'), $('canvas')]) {
   function pointer(e, what) {
     if (!field || modal.open || surface !== field.canvas || !e.isPrimary) return;
-    if(wand.ready && what==='move' && !surface.hasPointerCapture(e.pointerId))return;
-    if(what==='press')field.touching=true;
-    if(what==='cancel'||what==='release')field.touching=false;
+    if (wand.ready && what === 'move' && !surface.hasPointerCapture(e.pointerId)) return;
+    if (what === 'press') field.touching = true;
+    if (what === 'cancel' || what === 'release') field.touching = false;
     const rect = surface.getBoundingClientRect();
     field.input(what, (e.clientX - rect.x) / rect.width, (e.clientY - rect.y) / rect.height);
   }
@@ -347,8 +430,8 @@ const wand = new Wand({
     }
   },
 });
-wand.sensitivity = clamp(Number(read('sensitivity',70)),30,150);
-wand.assist = read('assist',true);
+wand.sensitivity = clamp(Number(read('sensitivity', 70)), 30, 150);
+wand.assist = read('assist', true);
 window.wandEvent = (message, data) => {
   if (!wand.native) return;
   if (message === 'connected') wand.connected();
@@ -361,20 +444,24 @@ window.wandEvent = (message, data) => {
 function center() {
   wand.center();
   if (!modal.open) notify('Wand centered');
-  else if($('centerNow')) {
-    $('centerNow').textContent='Centered!';
-    setTimeout(()=>{if($('centerNow'))$('centerNow').textContent='Center now'},1100);
+  else if ($('centerNow')) {
+    $('centerNow').textContent = 'Centered!';
+    setTimeout(() => {
+      if ($('centerNow')) $('centerNow').textContent = 'Center now';
+    }, 1100);
   }
 }
 document.querySelectorAll('.recenter').forEach((el) => (el.onclick = center));
 $('connect').onclick = () => {
   field?.pause();
+  soundtrack.pause();
   pairing();
 };
 function pairing(msg = '') {
   const close = () => {
     if (wand.busy || wand.step >= 0) wand.disconnect();
     field?.resume();
+    startMusic();
   };
   let body = '',
     actions = {};
@@ -411,13 +498,16 @@ function pairing(msg = '') {
       <label class="sensitivity" for="sensitivity">Sensitivity <b id="gain">${wand.sensitivity}%</b></label>
       <input type="range" min="30" max="150" step="5" id="sensitivity" value="${wand.sensitivity}">
       <div class="rangeLabel"><span>Bigger movements</span><span>Smaller movements</span></div>
-      <label class="assist"><input type="checkbox" id="assist" ${wand.assist?'checked':''}> Smooth aim &amp; easier targets</label>
+      <label class="assist"><input type="checkbox" id="assist" ${wand.assist ? 'checked' : ''}> Smooth aim &amp; easier targets</label>
       <div class="actions"><button id="centerNow" class="subtle">Center now</button><button id="defaults" class="subtle">Reset to 70%</button></div>
       <button id="done" class="cta">Done</button>
       <div class="actions"><button class="subtle" id="calibrate">Calibrate</button><button id="disconnect" class="subtle">Disconnect</button></div>`;
     actions = {
-      centerNow:center,
-      defaults:()=>{$('sensitivity').value=70;$('sensitivity').oninput()},
+      centerNow: center,
+      defaults: () => {
+        $('sensitivity').value = 70;
+        $('sensitivity').oninput();
+      },
       done: dismiss,
       calibrate: () => {
         wand.calibrate();
@@ -438,14 +528,17 @@ function pairing(msg = '') {
     close,
     'mint',
   );
-  if($('sensitivity')){
-    $('sensitivity').oninput=()=>{
-      wand.sensitivity=Number($('sensitivity').value);
-      $('gain').textContent=wand.sensitivity+'%';
-      save('sensitivity',wand.sensitivity);
-      if(wand.sample)wand.motion(wand.sample);
+  if ($('sensitivity')) {
+    $('sensitivity').oninput = () => {
+      wand.sensitivity = Number($('sensitivity').value);
+      $('gain').textContent = wand.sensitivity + '%';
+      save('sensitivity', wand.sensitivity);
+      if (wand.sample) wand.motion(wand.sample);
     };
-    $('assist').onchange=()=>{wand.assist=$('assist').checked;save('assist',wand.assist)};
+    $('assist').onchange = () => {
+      wand.assist = $('assist').checked;
+      save('assist', wand.assist);
+    };
   }
 }
 

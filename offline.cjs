@@ -8,7 +8,11 @@ let css = read('style.css').replace(/url\((assets\/[^)]+)\)/g, (_, name) => {
 });
 const licenses = ['Jersey10', 'Nunito'].map((font) => read('assets/' + font + '-OFL.txt')).join('\n');
 html = html.replace('<link rel="stylesheet" href="style.css">', () => '<style>' + css + '</style>');
-const scripts = [];
+const tracks = Array.from(
+  { length: 25 },
+  (_, i) => 'data:audio/mpeg;base64,' + fs.readFileSync('assets/music/' + i + '.mp3').toString('base64'),
+);
+const scripts = ['<script>window.offlineTracks=' + JSON.stringify(tracks) + '</script>'];
 html = html.replace(/<script defer src="(.+?)"><\/script>/g, (_, name) => {
   scripts.push('<script>' + read(name) + '</script>');
   return '';
