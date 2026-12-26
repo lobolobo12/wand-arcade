@@ -6,7 +6,9 @@ Catch stars, trace runes, pop ghosts, and program your own magic in a pixel art 
 
 ## Play
 
-[Download the browser game](https://github.com/lobolobo12/wand-arcade/releases/latest/download/WandArcade.html) and open **WandArcade.html** in a recent browser. Everything runs locally. No account or wand is required.
+[Download the Android app](https://github.com/lobolobo12/wand-arcade/raw/refs/heads/main/downloads/WandArcade.apk) for Android 8 or later with an up-to-date System WebView. Open the APK on your device to install. This app is distributed directly through GitHub.
+
+[Download the browser game](https://github.com/lobolobo12/wand-arcade/raw/refs/heads/main/downloads/WandArcade.html) and open **WandArcade.html** in a recent browser. Everything runs locally. No account or wand is required.
 
 | Game | How to play |
 | --- | --- |
@@ -28,11 +30,15 @@ The Bluetooth connection is experimental. It has been tested with simulated moti
 
 This is an independent project. It includes original games and illustrations. It has no affiliation with Kano or the makers of the original kit.
 
+On Android, the app requests nearby device access only if you start pairing. Android 8–11 requires location permission for Bluetooth scanning. The app scans only during setup, lists only matching wands and has no Internet permission.
+
 ## Development
 
 Serve this directory with `python3 -m http.server 3000` and open `http://localhost:3000/`. The game has no build step or external runtime dependencies. Run `node offline.cjs` to produce the standalone browser download.
 
 Run `node tests/bluetooth.cjs` for the simulated Web Bluetooth test. With Playwright and Chromium installed, run `node tests/play.cjs http://localhost:3000/` for game, lab, layout and simulated Android bridge tests. Set `CHROMIUM` to a custom browser executable if needed.
+
+To build the Android app, install Java 17 or later, zip, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` to the SDK directory and run `./android/build.sh`. A local debug key is used by default. To sign your own builds, set `KEYSTORE` and `KS_PASS` privately. Build products go into `build/`.
 
 ## Credits
 
