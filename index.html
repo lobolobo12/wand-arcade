@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#110c39">
+  <title>Wand Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ffcb4b' d='M7 0h2v3h1v2h6v2h-2v2h-2v3h1v4h-2v-2H9v-1H7v1H5v2H3v-4h1V9H2V7H0V5h6V3h1z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="pixels.js"></script>
+  <script defer src="wand.js"></script>
+  <script defer src="games.js"></script>
+  <script defer src="arcade.js"></script>
+</head>
+<body>
+  <div id="landscape" aria-hidden="true"></div>
+  <div id="sky" aria-hidden="true"></div>
+  <header id="tools">
+    <button class="frame" id="scores"><span data-pixel="trophy"></span><span><span class="wide">High </span>Scores</span></button>
+    <button class="frame" id="home" hidden><span data-pixel="back"></span>Arcade</button>
+    <div class="grow"></div>
+    <button class="frame" id="connect"><span data-pixel="wand"></span><span id="connectText">Connect Wand</span></button>
+    <button class="frame square" id="sound" aria-label="Mute sounds" title="Mute sounds"><span data-pixel="sound"></span></button>
+  </header>
+  <main>
+    <section id="lobby" aria-labelledby="logo">
+      <div id="heading">
+        <h1 id="logo" aria-label="Wand Arcade"></h1>
+        <div class="subhead"><i></i>Choose a game<i></i></div>
+      </div>
+      <div id="games"></div>
+      <button id="lab" class="frame">
+        <span data-pixel="book"></span>
+        <span class="lab-title">Spell Lab</span>
+        <span class="lab-tag">Code your own spells</span>
+        <span data-pixel="next"></span>
+      </button>
+    </section>
+    <section id="stage" hidden>
+      <div class="hud">
+        <h1 id="gameName"></h1>
+        <div class="stats"><span id="points"></span><span id="time"></span></div>
+        <button id="pause" class="frame square" aria-label="Pause game" title="Pause game (Esc)"><span data-pixel="pause"></span></button>
+      </div>
+      <div id="gameFrame" class="playfield">
+        <canvas tabindex="0" id="board" aria-label="Game board"></canvas>
+      </div>
+      <div class="hints"><span id="controls"></span><button class="recenter subtle" hidden>Center wand</button></div>
+    </section>
+    <section id="studio" hidden>
+      <div class="lab-header">
+        <h1><span data-pixel="book"></span>Spell Lab</h1>
+        <button class="frame" id="missions"><span data-pixel="star"></span>Challenges <span id="completed"></span></button>
+      </div>
+      <div class="workshop">
+        <div id="program" class="panel">
+          <h2>Spell blocks</h2>
+          <div class="block event">When I <select aria-label="Trigger" id="trigger"><option value="press">press</option><option value="drag">drag</option><option value="release">release</option></select></div>
+          <div class="block loop">Repeat <select aria-label="Repeat count" id="repeat"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select> times</div>
+          <div id="stack"></div>
+          <div class="add-row"><label for="add">Add block</label><select id="add"><option value="">+ Choose a block</option></select></div>
+          <div class="program-actions"><button class="subtle" id="reset">Reset</button><button class="subtle" id="code">&lt;/&gt; View code</button></div>
+        </div>
+        <div class="testing">
+          <div class="playfield"><canvas id="canvas" tabindex="0" aria-label="Spell testing area"></canvas></div>
+          <div class="hints"><span id="labHint"></span><button class="recenter subtle" hidden>Center wand</button><button class="subtle" id="clear">Clear</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="modal" aria-labelledby="dialogTitle">
+    <div id="window" class="panel"></div>
+  </dialog>
+  <div id="notice" role="status"></div>
+  <noscript>Turn on JavaScript to play Wand Arcade.</noscript>
+</body>
+</html>
