@@ -109,6 +109,7 @@ class Playfield {
     this.radius = 38 * this.unit;
   }
   pause() {
+    this.touching=false;
     this.running = false;
     this.down = false;
     this.left = this.right = false;
@@ -178,6 +179,7 @@ class Playfield {
     g.drawImage(img, Math.round(x - width / 2), Math.round(y - h / 2), Math.round(width), Math.round(h));
     g.shadowBlur = 0;
   }
+  get assisted(){return this.device==='wand'&&this.hooks.assist?.()}
   aim() {
     const g = this.ctx,
       x = this.pointer.x * this.width,
@@ -346,7 +348,7 @@ class Playfield {
     const pts = this.runePoints();
     const b = pts[this.target],
       a = pts[this.target - 1],
-      r = this.radius;
+      r = this.radius * (this.assisted?1.52:1);
     const dist = Math.hypot(b[0] - x, b[1] - y);
     if (dist < r * 1.16) {
       this.target++;
@@ -378,7 +380,7 @@ class Playfield {
       return;
     }
     const pts = this.runePoints(),
-      r = this.radius * 0.44;
+      r = this.radius * (this.assisted?.6:.44);
     g.save();
     g.lineCap = 'round';
     g.lineJoin = 'round';
@@ -429,7 +431,12 @@ class Playfield {
   pop(x, y) {
     const w = this.width,
       h = this.height;
-    const p = this.items.findLast((v) => Math.hypot((x - v.x) * w, (y - v.y) * h) < this.radius * 1.26);
+    let p, nearest=Infinity;
+    for(const v of this.items){
+      const d=Math.hypot((x-v.x)*w,(y-v.y)*h);
+      const margin=this.assisted && v.value>0 ? 1.78:1.26;
+      if(d<nearest&&d<this.radius*margin){nearest=d;p=v}
+    }
     if (!p) {
       this.hooks.sound('tap');
       return;
@@ -457,7 +464,7 @@ class Playfield {
         base: y,
         age: 0,
         kind,
-        life: (kind === 'gold' ? 1.9 : 3.1) - this.clock / 35,
+        life: (kind === 'gold' ? 1.9 : 3.1) - this.clock / 35+(this.assisted?.45:0),
         value: kind === 'red' ? -2 : kind === 'gold' ? 3 : 1,
         color: kind === 'red' ? '#ff3831' : kind === 'gold' ? '#ffda36' : '#d99cff',
       });

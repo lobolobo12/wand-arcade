@@ -55,7 +55,11 @@ const Wand = vm.runInNewContext(fs.readFileSync('wand.js', 'utf8') + '\nWand', {
     channels['0d'].send(new Uint8Array([0]));
   }
   for (let i = 0; i < 9; i++) channels['02'].send(new Int16Array([0, 0, -993, -250]));
-  assert(wand.y < 0.03 && Math.abs(wand.x - 0.5) < 0.01);
+  assert(wand.y > 0.13 && wand.y < 0.18 && Math.abs(wand.x - 0.5) < 0.01);
+  wand.center();
+  assert.equal(wand.y,.5);
+  channels['02'].send(new Int16Array([0,2,-993,-250]));
+  assert.equal(wand.x,.5);
   await wand.writes;
   assert.equal(writes[0].length, 3);
   assert.deepEqual(writes[1], [2]);

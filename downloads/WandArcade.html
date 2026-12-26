@@ -1321,6 +1321,23 @@ pre {
     padding: 20px;
   }
 }
+.sensitivity,.rangeLabel,.assist{display:flex;align-items:center;justify-content:space-between}
+#sensitivity{width:100%;margin:12px 0 0;accent-color:#5bf0bd}
+.rangeLabel{color:#d7d4ff;font-size:13px}
+#gain{color:#5bf0bd}
+.assist{justify-content:flex-start;gap:6px;margin-top:18px;font-size:15px}
+.assist input{accent-color:#5bf0bd;width:18px;height:18px}
+.rangeTest{height:clamp(100px,21vh,175px);display:flex;align-items:center;justify-content:space-between;padding:0 6%;background:linear-gradient(90deg,transparent 49.7%,#9891e066 50%,transparent 50.3%),linear-gradient(0deg,#0b0925 49%,#9891e066 50%,#0b0925 51%)}
+.rangeTest #probe{border-radius:50%;border:2px solid #fff}
+.recenter{background:#211c4f;padding:6px 12px;border:2px solid #8983cd}
+.linked .playfield canvas{cursor:none}
+@media(max-height:550px) and (orientation:landscape){
+ .linked[data-view=stage] #tools{display:flex;position:absolute;top:3px;left:2%;padding:0}
+ .linked[data-view=stage] #tools button:not(#connect){display:none}
+ .linked .hud h1{visibility:hidden}
+ .linked #stage .hints{display:flex;position:absolute;right:4%;bottom:3%;z-index:2}
+ .linked #stage .hints span{display:none}
+}
 </style>
   
   
@@ -1742,6 +1759,8 @@ const Pixels = (() => {
 class Wand {
   constructor(callbacks) {
     this.cb = callbacks;
+    this.sensitivity = 70;
+    this.assist = true;
     this.native = window.ArcadeBluetooth;
     this.supported = !!(this.native || navigator.bluetooth?.requestDevice);
     this.ready = false;
@@ -1845,15 +1864,21 @@ class Wand {
     if (!this.ready || this.step !== -1 || !this.basis || !this.zero) return;
     const d = this.delta(),
       [right, up] = this.basis;
-    const x = clamp(0.5 + 0.5 * this.dot(d, right)),
-      y = clamp(0.5 - 0.5 * this.dot(d, up));
-    this.x += 0.51 * (x - this.x);
-    this.y += 0.51 * (y - this.y);
+    // Increase the travel needed for a full sweep. A small dead zone absorbs hand tremor.
+    const project = n => Math.sign(n)*Math.max(0,Math.abs(n)-0.036)*this.sensitivity / 192.8;
+    const x = clamp(0.5 + project(this.dot(d, right)));
+    const y = clamp(0.5 - project(this.dot(d, up)));
+    const blend = this.assist ? .34 : .54;
+    this.x += blend * (x - this.x);
+    this.y += blend * (y - this.y);
+    if(Math.abs(this.x-.5)<.004 && x===.5)this.x=.5;
+    if(Math.abs(this.y-.5)<.004 && y===.5)this.y=.5;
     this.cb.input('move', this.x, this.y);
   }
   center() {
     if (this.sample) this.zero = this.sample.slice();
     this.x = this.y = 0.5;
+    if(this.ready&&this.step===-1)this.cb.input('move',.5,.5);
   }
   capture() {
     if (!this.sample) return this.cb.status('Waiting for motion. Move the wand a little.');
@@ -2017,6 +2042,7 @@ class Playfield {
     this.radius = 38 * this.unit;
   }
   pause() {
+    this.touching=false;
     this.running = false;
     this.down = false;
     this.left = this.right = false;
@@ -2086,6 +2112,7 @@ class Playfield {
     g.drawImage(img, Math.round(x - width / 2), Math.round(y - h / 2), Math.round(width), Math.round(h));
     g.shadowBlur = 0;
   }
+  get assisted(){return this.device==='wand'&&this.hooks.assist?.()}
   aim() {
     const g = this.ctx,
       x = this.pointer.x * this.width,
@@ -2254,7 +2281,7 @@ class Playfield {
     const pts = this.runePoints();
     const b = pts[this.target],
       a = pts[this.target - 1],
-      r = this.radius;
+      r = this.radius * (this.assisted?1.52:1);
     const dist = Math.hypot(b[0] - x, b[1] - y);
     if (dist < r * 1.16) {
       this.target++;
@@ -2286,7 +2313,7 @@ class Playfield {
       return;
     }
     const pts = this.runePoints(),
-      r = this.radius * 0.44;
+      r = this.radius * (this.assisted?.6:.44);
     g.save();
     g.lineCap = 'round';
     g.lineJoin = 'round';
@@ -2337,7 +2364,12 @@ class Playfield {
   pop(x, y) {
     const w = this.width,
       h = this.height;
-    const p = this.items.findLast((v) => Math.hypot((x - v.x) * w, (y - v.y) * h) < this.radius * 1.26);
+    let p, nearest=Infinity;
+    for(const v of this.items){
+      const d=Math.hypot((x-v.x)*w,(y-v.y)*h);
+      const margin=this.assisted && v.value>0 ? 1.78:1.26;
+      if(d<nearest&&d<this.radius*margin){nearest=d;p=v}
+    }
     if (!p) {
       this.hooks.sound('tap');
       return;
@@ -2365,7 +2397,7 @@ class Playfield {
         base: y,
         age: 0,
         kind,
-        life: (kind === 'gold' ? 1.9 : 3.1) - this.clock / 35,
+        life: (kind === 'gold' ? 1.9 : 3.1) - this.clock / 35+(this.assisted?.45:0),
         value: kind === 'red' ? -2 : kind === 'gold' ? 3 : 1,
         color: kind === 'red' ? '#ff3831' : kind === 'gold' ? '#ffda36' : '#d99cff',
       });
@@ -2594,12 +2626,14 @@ function openGame(i) {
 }
 function updateHints() {
   if (game >= 0) $('controls').textContent = wand.ready ? games[game].wand : games[game].input;
+  document.body.classList.toggle('linked',wand.ready);
   document.querySelectorAll('.recenter').forEach((el) => (el.hidden = !wand.ready));
 }
 const hooks = {
   sound,
   feedback: (c, win) => wand.feedback(c, win),
   cast,
+  assist:()=>wand.ready&&wand.assist,
   update: (value, t) => {
     if (game === -1) return;
     const secs = Math.max(0, Math.ceil(games[game].secs - t));
@@ -2680,8 +2714,8 @@ document.addEventListener('keydown', (e) => {
     appBack();
     return;
   }
-  if (!field?.running || e.target.matches('button,select')) return;
   if (e.key.toLowerCase() === 'c' && wand.ready) center();
+  if (!field?.running || e.target.matches('select')) return;
   if (game === 0 && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
     field[e.key === 'ArrowLeft' ? 'left' : 'right'] = true;
@@ -2694,6 +2728,9 @@ document.addEventListener('keyup', (e) => {
 for (const surface of [$('board'), $('canvas')]) {
   function pointer(e, what) {
     if (!field || modal.open || surface !== field.canvas || !e.isPrimary) return;
+    if(wand.ready && what==='move' && !surface.hasPointerCapture(e.pointerId))return;
+    if(what==='press')field.touching=true;
+    if(what==='cancel'||what==='release')field.touching=false;
     const rect = surface.getBoundingClientRect();
     field.input(what, (e.clientX - rect.x) / rect.width, (e.clientY - rect.y) / rect.height);
   }
@@ -2724,9 +2761,13 @@ const wand = new Wand({
       $('probe').style.left = x * 100 + '%';
       $('probe').style.top = y * 100 + '%';
       $('probe').classList.toggle('held', wand.pressed);
-    } else if (!modal.open) field?.input(event, x, y, 'wand');
+    } else if (!modal.open && !field?.touching) {
+      field?.input(event, x, y, 'wand');
+    }
   },
 });
+wand.sensitivity = clamp(Number(read('sensitivity',70)),30,150);
+wand.assist = read('assist',true);
 window.wandEvent = (message, data) => {
   if (!wand.native) return;
   if (message === 'connected') wand.connected();
@@ -2739,6 +2780,10 @@ window.wandEvent = (message, data) => {
 function center() {
   wand.center();
   if (!modal.open) notify('Wand centered');
+  else if($('centerNow')) {
+    $('centerNow').textContent='Centered!';
+    setTimeout(()=>{if($('centerNow'))$('centerNow').textContent='Center now'},1100);
+  }
 }
 document.querySelectorAll('.recenter').forEach((el) => (el.onclick = center));
 $('connect').onclick = () => {
@@ -2780,11 +2825,18 @@ function pairing(msg = '') {
       <button class="cta" id="capture">Set position</button>`;
     actions.capture = () => wand.capture();
   } else {
-    body = `<p>Move the wand to test your aim. Press the button to turn the dot gold.</p>
-      <div class="tracking"><span id="probe"></span></div>
+    body = `<p>Point straight ahead and tap Center now. Test your reach on the stars.</p>
+      <div class="tracking rangeTest"><span class="sampleStar">${icon('star')}</span><span class="sampleStar">${icon('star')}</span><span id="probe"></span></div>
+      <label class="sensitivity" for="sensitivity">Sensitivity <b id="gain">${wand.sensitivity}%</b></label>
+      <input type="range" min="30" max="150" step="5" id="sensitivity" value="${wand.sensitivity}">
+      <div class="rangeLabel"><span>Bigger movements</span><span>Smaller movements</span></div>
+      <label class="assist"><input type="checkbox" id="assist" ${wand.assist?'checked':''}> Smooth aim &amp; easier targets</label>
+      <div class="actions"><button id="centerNow" class="subtle">Center now</button><button id="defaults" class="subtle">Reset to 70%</button></div>
       <button id="done" class="cta">Done</button>
       <div class="actions"><button class="subtle" id="calibrate">Calibrate</button><button id="disconnect" class="subtle">Disconnect</button></div>`;
     actions = {
+      centerNow:center,
+      defaults:()=>{$('sensitivity').value=70;$('sensitivity').oninput()},
       done: dismiss,
       calibrate: () => {
         wand.calibrate();
@@ -2805,6 +2857,15 @@ function pairing(msg = '') {
     close,
     'mint',
   );
+  if($('sensitivity')){
+    $('sensitivity').oninput=()=>{
+      wand.sensitivity=Number($('sensitivity').value);
+      $('gain').textContent=wand.sensitivity+'%';
+      save('sensitivity',wand.sensitivity);
+      if(wand.sample)wand.motion(wand.sample);
+    };
+    $('assist').onchange=()=>{wand.assist=$('assist').checked;save('assist',wand.assist)};
+  }
 }
 
 // A small visual language. The same ordered instructions drive the renderer and code view.

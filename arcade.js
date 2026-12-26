@@ -207,12 +207,14 @@ function openGame(i) {
 }
 function updateHints() {
   if (game >= 0) $('controls').textContent = wand.ready ? games[game].wand : games[game].input;
+  document.body.classList.toggle('linked',wand.ready);
   document.querySelectorAll('.recenter').forEach((el) => (el.hidden = !wand.ready));
 }
 const hooks = {
   sound,
   feedback: (c, win) => wand.feedback(c, win),
   cast,
+  assist:()=>wand.ready&&wand.assist,
   update: (value, t) => {
     if (game === -1) return;
     const secs = Math.max(0, Math.ceil(games[game].secs - t));
@@ -293,8 +295,8 @@ document.addEventListener('keydown', (e) => {
     appBack();
     return;
   }
-  if (!field?.running || e.target.matches('button,select')) return;
   if (e.key.toLowerCase() === 'c' && wand.ready) center();
+  if (!field?.running || e.target.matches('select')) return;
   if (game === 0 && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
     field[e.key === 'ArrowLeft' ? 'left' : 'right'] = true;
@@ -307,6 +309,9 @@ document.addEventListener('keyup', (e) => {
 for (const surface of [$('board'), $('canvas')]) {
   function pointer(e, what) {
     if (!field || modal.open || surface !== field.canvas || !e.isPrimary) return;
+    if(wand.ready && what==='move' && !surface.hasPointerCapture(e.pointerId))return;
+    if(what==='press')field.touching=true;
+    if(what==='cancel'||what==='release')field.touching=false;
     const rect = surface.getBoundingClientRect();
     field.input(what, (e.clientX - rect.x) / rect.width, (e.clientY - rect.y) / rect.height);
   }
@@ -337,9 +342,13 @@ const wand = new Wand({
       $('probe').style.left = x * 100 + '%';
       $('probe').style.top = y * 100 + '%';
       $('probe').classList.toggle('held', wand.pressed);
-    } else if (!modal.open) field?.input(event, x, y, 'wand');
+    } else if (!modal.open && !field?.touching) {
+      field?.input(event, x, y, 'wand');
+    }
   },
 });
+wand.sensitivity = clamp(Number(read('sensitivity',70)),30,150);
+wand.assist = read('assist',true);
 window.wandEvent = (message, data) => {
   if (!wand.native) return;
   if (message === 'connected') wand.connected();
@@ -352,6 +361,10 @@ window.wandEvent = (message, data) => {
 function center() {
   wand.center();
   if (!modal.open) notify('Wand centered');
+  else if($('centerNow')) {
+    $('centerNow').textContent='Centered!';
+    setTimeout(()=>{if($('centerNow'))$('centerNow').textContent='Center now'},1100);
+  }
 }
 document.querySelectorAll('.recenter').forEach((el) => (el.onclick = center));
 $('connect').onclick = () => {
@@ -393,11 +406,18 @@ function pairing(msg = '') {
       <button class="cta" id="capture">Set position</button>`;
     actions.capture = () => wand.capture();
   } else {
-    body = `<p>Move the wand to test your aim. Press the button to turn the dot gold.</p>
-      <div class="tracking"><span id="probe"></span></div>
+    body = `<p>Point straight ahead and tap Center now. Test your reach on the stars.</p>
+      <div class="tracking rangeTest"><span class="sampleStar">${icon('star')}</span><span class="sampleStar">${icon('star')}</span><span id="probe"></span></div>
+      <label class="sensitivity" for="sensitivity">Sensitivity <b id="gain">${wand.sensitivity}%</b></label>
+      <input type="range" min="30" max="150" step="5" id="sensitivity" value="${wand.sensitivity}">
+      <div class="rangeLabel"><span>Bigger movements</span><span>Smaller movements</span></div>
+      <label class="assist"><input type="checkbox" id="assist" ${wand.assist?'checked':''}> Smooth aim &amp; easier targets</label>
+      <div class="actions"><button id="centerNow" class="subtle">Center now</button><button id="defaults" class="subtle">Reset to 70%</button></div>
       <button id="done" class="cta">Done</button>
       <div class="actions"><button class="subtle" id="calibrate">Calibrate</button><button id="disconnect" class="subtle">Disconnect</button></div>`;
     actions = {
+      centerNow:center,
+      defaults:()=>{$('sensitivity').value=70;$('sensitivity').oninput()},
       done: dismiss,
       calibrate: () => {
         wand.calibrate();
@@ -418,6 +438,15 @@ function pairing(msg = '') {
     close,
     'mint',
   );
+  if($('sensitivity')){
+    $('sensitivity').oninput=()=>{
+      wand.sensitivity=Number($('sensitivity').value);
+      $('gain').textContent=wand.sensitivity+'%';
+      save('sensitivity',wand.sensitivity);
+      if(wand.sample)wand.motion(wand.sample);
+    };
+    $('assist').onchange=()=>{wand.assist=$('assist').checked;save('assist',wand.assist)};
+  }
 }
 
 // A small visual language. The same ordered instructions drive the renderer and code view.

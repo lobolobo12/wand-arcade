@@ -1313,3 +1313,20 @@ pre {
     padding: 20px;
   }
 }
+.sensitivity,.rangeLabel,.assist{display:flex;align-items:center;justify-content:space-between}
+#sensitivity{width:100%;margin:12px 0 0;accent-color:#5bf0bd}
+.rangeLabel{color:#d7d4ff;font-size:13px}
+#gain{color:#5bf0bd}
+.assist{justify-content:flex-start;gap:6px;margin-top:18px;font-size:15px}
+.assist input{accent-color:#5bf0bd;width:18px;height:18px}
+.rangeTest{height:clamp(100px,21vh,175px);display:flex;align-items:center;justify-content:space-between;padding:0 6%;background:linear-gradient(90deg,transparent 49.7%,#9891e066 50%,transparent 50.3%),linear-gradient(0deg,#0b0925 49%,#9891e066 50%,#0b0925 51%)}
+.rangeTest #probe{border-radius:50%;border:2px solid #fff}
+.recenter{background:#211c4f;padding:6px 12px;border:2px solid #8983cd}
+.linked .playfield canvas{cursor:none}
+@media(max-height:550px) and (orientation:landscape){
+ .linked[data-view=stage] #tools{display:flex;position:absolute;top:3px;left:2%;padding:0}
+ .linked[data-view=stage] #tools button:not(#connect){display:none}
+ .linked .hud h1{visibility:hidden}
+ .linked #stage .hints{display:flex;position:absolute;right:4%;bottom:3%;z-index:2}
+ .linked #stage .hints span{display:none}
+}
